@@ -7,7 +7,54 @@
   const timingBar = document.querySelector('.timing-bar');
   const shots = [...document.querySelectorAll('.shot-pick')];
   const matchScene = new Image();
-  matchScene.src = 'assets/night-cricket-stadium.png';
+  matchScene.src = 'assets/night-cricket-stadium-empty.png';
+  let swingTimer = 0, bowlerFollowTimer = 0;
+  const loadAthleteSheet = (src) => {
+    const sheet = new Image();
+    sheet.frames = [];
+    sheet.onload = () => {
+      const source = document.createElement('canvas');
+      source.width = sheet.naturalWidth; source.height = sheet.naturalHeight;
+      const sourceContext = source.getContext('2d', { willReadFrequently: true });
+      sourceContext.drawImage(sheet, 0, 0);
+      const pixels = sourceContext.getImageData(0, 0, source.width, source.height);
+      const cellWidth = source.width / 4;
+      for (let y = 0; y < source.height; y++) {
+        for (let x = 0; x < source.width; x++) {
+          const i = (y * source.width + x) * 4, r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
+          if (r > 125 && b > 125 && g < 165 && r - g > 45 && b - g > 45) {
+            const strength = Math.min(1, (r - g - 28) / 150, (b - g - 28) / 150);
+            const alpha = Math.max(0, 1 - strength);
+            if (alpha < 0.98) {
+              if (alpha > 0.06) {
+                pixels.data[i] = Math.max(0, Math.min(255, (r - 255 * (1 - alpha)) / alpha));
+                pixels.data[i + 1] = Math.max(0, Math.min(255, g / alpha));
+                pixels.data[i + 2] = Math.max(0, Math.min(255, (b - 255 * (1 - alpha)) / alpha));
+              }
+              pixels.data[i + 3] = Math.round(pixels.data[i + 3] * alpha);
+            }
+          }
+        }
+      }
+      sourceContext.putImageData(pixels, 0, 0);
+      for (let frameIndex = 0; frameIndex < 4; frameIndex++) {
+        const left = Math.round(frameIndex * cellWidth), right = Math.round((frameIndex + 1) * cellWidth);
+        let minX = right, minY = source.height, maxX = left, maxY = 0;
+        for (let y = 0; y < source.height; y += 2) for (let x = left; x < right; x += 2) {
+          if (pixels.data[(y * source.width + x) * 4 + 3] > 32) {
+            minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+          }
+        }
+        const pad = 3;
+        sheet.frames.push({ x: Math.max(left, minX - pad), y: Math.max(0, minY - pad), w: Math.min(right, maxX + pad) - Math.max(left, minX - pad), h: Math.min(source.height, maxY + pad) - Math.max(0, minY - pad) });
+      }
+      sheet.keyedCanvas = source;
+    };
+    sheet.src = src;
+    return sheet;
+  };
+  const bowlerSheet = loadAthleteSheet('assets/bowler-runup-sprites.png');
+  const batsmanSheet = loadAthleteSheet('assets/batsman-shot-sprites.png');
   const formats = { quick: { overs: 2, target: 42 }, worldcup: { overs: 20, target: 180 }, test: { overs: 90, target: 0 } };
   const state = { runs: 0, wickets: 0, balls: 0, mode: 'ready', shot: 'straight', delivery: null, lastShot: null, result: null, time: 0, sound: true, ended: false, maxOvers: 2, target: 42, reviews: 2, pendingDecision: null, match: null };
   let width = 960, height = 560, scale = 1, previous = performance.now(), audio;
@@ -107,6 +154,34 @@
     ctx.fillStyle = shade; ctx.fillRect(0, 0, width, height);
   }
 
+  function drawAthlete(sheet, frameIndex, centerX, groundY, heightPx) {
+    const frame = sheet.frames[frameIndex];
+    if (!sheet.keyedCanvas || !frame || frame.w <= 0 || frame.h <= 0) return;
+    const scale = heightPx / frame.h, drawW = frame.w * scale;
+    ctx.save();
+    ctx.fillStyle = '#06110d55'; ctx.beginPath(); ctx.ellipse(centerX, groundY - 1, drawW * .34, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(sheet.keyedCanvas, frame.x, frame.y, frame.w, frame.h,
+      centerX - drawW / 2, groundY - heightPx, drawW, heightPx);
+    ctx.restore();
+  }
+
+  function drawMovingPlayers() {
+    let bowlerFrame = 0, bowlerX = 162;
+    if (state.mode === 'flying' && state.delivery) {
+      const progress = state.delivery.elapsed / state.delivery.duration;
+      if (progress < .12) bowlerFrame = 0;
+      else if (progress < .39) { bowlerFrame = 1; bowlerX = 162 + (progress - .12) / .27 * 72; }
+      else if (progress < .59) { bowlerFrame = 2; bowlerX = 238; }
+      else { bowlerFrame = 3; bowlerX = 246; }
+    } else if (bowlerFollowTimer > 0) { bowlerFrame = 3; bowlerX = 246; }
+    drawAthlete(bowlerSheet, bowlerFrame, bowlerX, 368, 192);
+
+    let batterFrame = 0;
+    if (swingTimer > 0) batterFrame = swingTimer > .28 ? 2 : 3;
+    else if (state.mode === 'flying' && state.delivery && state.delivery.elapsed / state.delivery.duration > .64) batterFrame = 1;
+    drawAthlete(batsmanSheet, batterFrame, 798, 487, 235);
+  }
+
   function drawWickets(x, ground, size = 1) {
     ctx.save(); ctx.translate(x, ground); ctx.scale(size, size); ctx.strokeStyle = '#f3e6c5'; ctx.lineWidth = 4;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 9, 0); ctx.lineTo(i * 9, -32); ctx.stroke(); }
@@ -166,9 +241,10 @@
   function ballPosition() {
     const d = state.delivery;
     if (!d) return null;
-    const t = Math.min(1, d.elapsed / d.duration);
+    const progress = Math.min(1, d.elapsed / d.duration);
+    const t = Math.max(0, Math.min(1, (progress - .47) / .53));
     const ease = t * t * (3 - 2 * t);
-    return { x: 176 + ease * 590, y: 328 + ease * 34 - Math.sin(t * Math.PI) * 39 + Math.sin(t * 8 + d.swing) * 3, r: 4 + ease * 5, t };
+    return { x: 246 + ease * 490, y: 262 + ease * 115 - Math.sin(t * Math.PI) * 52 + Math.sin(t * 8 + d.swing) * 3, r: 4 + ease * 5, t };
   }
 
   function drawBall() {
@@ -212,12 +288,14 @@
       else { state.mode = 'ready'; panel.classList.remove('bowling'); $('action-label').textContent = 'FACE NEXT BALL'; $('commentary').textContent = 'Set your shot. The next delivery is coming.'; }
     }
     if (state.lastShot) { state.lastShot.elapsed += delta; if (state.lastShot.elapsed > 1.2) state.lastShot = null; }
+    swingTimer = Math.max(0, swingTimer - delta);
+    bowlerFollowTimer = Math.max(0, bowlerFollowTimer - delta);
     draw(); requestAnimationFrame(render);
   }
 
   function draw() {
     ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, width, height);
-    drawRealMatchScene(); drawBall(); drawOverlay();
+    drawRealMatchScene(); drawMovingPlayers(); drawBall(); drawOverlay();
     if (state.mode === 'flying') {
       roundedRect(28, 40, 145, 32, 16, '#091525cb'); ctx.fillStyle = '#f0f3f4'; ctx.font = '800 10px DM Sans,sans-serif'; ctx.fillText('PACE', 44, 60);
       ctx.fillStyle = '#cfef81'; ctx.font = '800 11px Barlow Condensed,sans-serif'; ctx.fillText(`${state.delivery.speed} KM/H`, 99, 61);
@@ -242,7 +320,7 @@
   function bowl() {
     if (!state.match || state.mode !== 'ready' || state.ended) return;
     const duration = 1.18 + Math.random() * .33;
-    state.delivery = { elapsed: 0, duration, ideal: duration * .79, speed: 128 + Math.floor(Math.random() * 21), swing: Math.random() * 2 };
+    state.delivery = { elapsed: 0, duration, ideal: duration * .89, speed: 128 + Math.floor(Math.random() * 21), swing: Math.random() * 2 };
     state.mode = 'flying'; panel.classList.add('bowling'); $('commentary').textContent = 'Here comes the delivery — watch it onto the bat.';
     $('innings-label').textContent = 'DELIVERY IN PLAY'; sound(180, .18, 'triangle');
   }
@@ -264,6 +342,7 @@
     state.balls++;
     if (wicket) state.wickets++; else state.runs += runs;
     state.mode = 'after'; state.delivery = null;
+    bowlerFollowTimer = .52;
     state.result = { wicket, label, copy, until: performance.now() + 1200 };
     if (runs === 4 || runs === 6) { sound(runs === 6 ? 740 : 620, .32, 'triangle'); $('commentary').textContent = runs === 6 ? 'SIX! That is right out of the ground!' : 'FOUR! A beautiful shot into the gap.'; }
     else if (wicket) { sound(150, .3, 'sawtooth'); $('commentary').textContent = 'The field erupts. One wicket down.'; }
@@ -276,6 +355,7 @@
 
   function swing() {
     if (state.mode !== 'flying' || !state.delivery) return;
+    swingTimer = .5;
     const d = state.delivery, difference = d.elapsed - d.ideal, absolute = Math.abs(difference);
     const direction = { left: -270, straight: 0, right: 270 }[state.shot];
     state.mode = 'after';
