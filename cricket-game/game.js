@@ -487,6 +487,7 @@
   window.addEventListener('boundary-match-start', (event) => {
     document.body.classList.add('in-match');
     const match = event.detail;
+    window.cricket3d?.setTeams(match.home.colors, match.away.colors);
     state.match = match;
     state.maxOvers = match.overs || formats.quick.overs;
     state.target = match.target || 0;
