@@ -6,6 +6,8 @@
   const needle = $('timing-needle');
   const timingBar = document.querySelector('.timing-bar');
   const shots = [...document.querySelectorAll('.shot-pick')];
+  const matchScene = new Image();
+  matchScene.src = 'assets/night-cricket-stadium.png';
   const state = { runs: 0, wickets: 0, balls: 0, mode: 'ready', shot: 'straight', delivery: null, lastShot: null, result: null, time: 0, sound: true, ended: false };
   const TARGET = 42;
   let width = 960, height = 560, scale = 1, previous = performance.now(), audio;
@@ -91,6 +93,20 @@
     ctx.strokeStyle = '#e7dfbe99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(480, 514, 600, 193, 0, Math.PI, Math.PI * 2); ctx.stroke();
   }
 
+  function drawRealMatchScene() {
+    ctx.fillStyle = '#102033'; ctx.fillRect(0, 0, width, height);
+    if (!matchScene.complete || !matchScene.naturalWidth) {
+      ctx.fillStyle = '#d2e78e'; ctx.font = '700 13px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Preparing the stadium…', width / 2, height / 2); return;
+    }
+    const sourceHeight = matchScene.naturalWidth * height / width;
+    const cropY = Math.max(0, (matchScene.naturalHeight - sourceHeight) * 0.5);
+    ctx.drawImage(matchScene, 0, cropY, matchScene.naturalWidth, sourceHeight, 0, 0, width, height);
+    const shade = ctx.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, '#08101c44'); shade.addColorStop(.3, '#08101c00'); shade.addColorStop(1, '#08101c1c');
+    ctx.fillStyle = shade; ctx.fillRect(0, 0, width, height);
+  }
+
   function drawWickets(x, ground, size = 1) {
     ctx.save(); ctx.translate(x, ground); ctx.scale(size, size); ctx.strokeStyle = '#f3e6c5'; ctx.lineWidth = 4;
     for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 9, 0); ctx.lineTo(i * 9, -32); ctx.stroke(); }
@@ -152,14 +168,14 @@
     if (!d) return null;
     const t = Math.min(1, d.elapsed / d.duration);
     const ease = t * t * (3 - 2 * t);
-    return { x: 385 + ease * 260, y: 282 + ease * 105 - Math.sin(t * Math.PI) * 37 + Math.sin(t * 8 + d.swing) * 4, r: 4 + ease * 5, t };
+    return { x: 176 + ease * 590, y: 328 + ease * 34 - Math.sin(t * Math.PI) * 39 + Math.sin(t * 8 + d.swing) * 3, r: 4 + ease * 5, t };
   }
 
   function drawBall() {
     let pos = ballPosition();
     if (state.lastShot && state.lastShot.elapsed < 1.2) {
       const s = state.lastShot, t = Math.min(1, s.elapsed / 1.2), eased = t * (2 - t);
-      const x = 655 + s.dx * eased, y = 408 - 204 * eased - Math.sin(t * Math.PI) * 115;
+      const x = 748 + s.dx * eased, y = 365 - 194 * eased - Math.sin(t * Math.PI) * 116;
       ctx.save(); ctx.globalAlpha = 1 - t * .45; ctx.strokeStyle = '#fff1c466'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 38, y + 14); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = '#df5555'; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle='#f6e4ce';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,5,-1.2,1.2);ctx.stroke();ctx.restore(); pos = null;
     }
@@ -201,13 +217,7 @@
 
   function draw() {
     ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, width, height);
-    drawStadium(); drawFielders();
-    drawWickets(405, 378, .82); drawWickets(654, 410, 1.02);
-    const run = state.mode === 'flying' && state.delivery ? state.delivery.elapsed * 4 : state.time;
-    const bx = state.mode === 'flying' && state.delivery ? 328 + Math.min(1, state.delivery.elapsed / .52) * 48 : 350 + Math.sin(state.time * 4) * 4;
-    drawPlayer(bx, 379, '#d26755', 'bowler', run);
-    drawPlayer(670, 443, '#367e68', 'batter', state.time);
-    drawBall(); drawOverlay();
+    drawRealMatchScene(); drawBall(); drawOverlay();
     if (state.mode === 'flying') {
       roundedRect(28, 40, 145, 32, 16, '#091525cb'); ctx.fillStyle = '#f0f3f4'; ctx.font = '800 10px DM Sans,sans-serif'; ctx.fillText('PACE', 44, 60);
       ctx.fillStyle = '#cfef81'; ctx.font = '800 11px Barlow Condensed,sans-serif'; ctx.fillText(`${state.delivery.speed} KM/H`, 99, 61);
@@ -238,7 +248,7 @@
     if (runs === 4 || runs === 6) { sound(runs === 6 ? 740 : 620, .32, 'triangle'); $('commentary').textContent = runs === 6 ? 'SIX! That is right out of the ground!' : 'FOUR! A beautiful shot into the gap.'; }
     else if (wicket) { sound(150, .3, 'sawtooth'); $('commentary').textContent = 'The field erupts. One wicket down.'; }
     else { sound(440 + runs * 60, .15, 'sine'); $('commentary').textContent = runs ? `${runs} run${runs === 1 ? '' : 's'} taken. Keep the scoreboard moving.` : 'A dot ball. Reset and watch the next one.'; }
-    state.lastShot = dx ? { elapsed: 0, dx } : null;
+    state.lastShot = dx || wicket ? { elapsed: 0, dx: dx || (wicket ? -120 : 0) } : null;
     panel.classList.remove('bowling'); $('innings-label').textContent = '1ST INNINGS · BAT';
     $('last-ball').querySelector('b').textContent = wicket ? 'WICKET' : runs === 0 ? 'DOT BALL' : `${runs} RUN${runs === 1 ? '' : 'S'}${runs === 4 || runs === 6 ? '!' : ''}`;
     updateHUD();
