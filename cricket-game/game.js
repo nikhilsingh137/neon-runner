@@ -8,8 +8,8 @@
   const shots = [...document.querySelectorAll('.shot-pick')];
   const matchScene = new Image();
   matchScene.src = 'assets/night-cricket-stadium.png';
-  const state = { runs: 0, wickets: 0, balls: 0, mode: 'ready', shot: 'straight', delivery: null, lastShot: null, result: null, time: 0, sound: true, ended: false };
-  const TARGET = 42;
+  const formats = { quick: { overs: 2, target: 42 }, worldcup: { overs: 20, target: 180 }, test: { overs: 90, target: 0 } };
+  const state = { runs: 0, wickets: 0, balls: 0, mode: 'ready', shot: 'straight', delivery: null, lastShot: null, result: null, time: 0, sound: true, ended: false, maxOvers: 2, target: 42, reviews: 2, pendingDecision: null, match: null };
   let width = 960, height = 560, scale = 1, previous = performance.now(), audio;
 
   function resize() {
@@ -208,8 +208,8 @@
     } else timingBar.classList.remove('active');
     if (state.mode === 'after' && state.result && now >= state.result.until) {
       state.result = null;
-      if (state.runs >= TARGET || state.wickets >= 3 || state.balls >= 12) endInnings();
-      else { state.mode = 'ready'; panel.classList.remove('bowling'); $('action-label').textContent = 'BOWL NEXT BALL'; $('commentary').textContent = 'Set your shot. The next delivery is coming.'; }
+      if ((state.target > 0 && state.runs >= state.target) || state.wickets >= 10 || state.balls >= state.maxOvers * 6) endInnings();
+      else { state.mode = 'ready'; panel.classList.remove('bowling'); $('action-label').textContent = 'FACE NEXT BALL'; $('commentary').textContent = 'Set your shot. The next delivery is coming.'; }
     }
     if (state.lastShot) { state.lastShot.elapsed += delta; if (state.lastShot.elapsed > 1.2) state.lastShot = null; }
     draw(); requestAnimationFrame(render);
@@ -227,20 +227,40 @@
   function updateHUD() {
     $('runs').textContent = state.runs; $('wickets').textContent = state.wickets;
     $('overs').textContent = `${Math.floor(state.balls / 6)}.${state.balls % 6}`;
-    $('balls-left').textContent = `${12 - state.balls} BALL${12 - state.balls === 1 ? '' : 'S'} LEFT`;
-    $('ball-meter').setAttribute('aria-label', `${12 - state.balls} balls remaining`);
-    $('ball-meter').innerHTML = Array.from({ length: 12 }, (_, i) => `<i class="ball-dot${i < state.balls ? (state.result?.wicket && i === state.balls - 1 ? ' wicket' : ' played') : ''}"></i>`).join('');
+    const remaining = Math.max(0, state.maxOvers * 6 - state.balls);
+    $('balls-left').textContent = `${remaining} BALL${remaining === 1 ? '' : 'S'} LEFT`;
+    $('ball-meter').setAttribute('aria-label', `${remaining} balls remaining`);
+    const segments = 24, filled = Math.round(state.balls / (state.maxOvers * 6) * segments);
+    $('ball-meter').innerHTML = Array.from({ length: segments }, (_, i) => `<i class="ball-dot${i < filled ? (state.result?.wicket && i === filled - 1 ? ' wicket' : ' played') : ''}"></i>`).join('');
+    $('overs-format').textContent = `of ${state.maxOvers}`;
+    $('target-label').textContent = state.match?.format === 'test' ? 'TEST SESSION' : state.match?.batFirst ? 'INNINGS SCORE GOAL' : 'TARGET TO WIN';
+    $('target-value').textContent = state.target ? `${state.target} runs` : `DAY 1 · ${state.maxOvers} OVERS`;
+    if (state.match) $('batting-team-label').textContent = `${state.match.home.name.toUpperCase()} BATTING`;
+    $('reviews-left').textContent = `${state.reviews} LEFT`;
   }
 
   function bowl() {
-    if (state.mode !== 'ready' || state.ended) return;
+    if (!state.match || state.mode !== 'ready' || state.ended) return;
     const duration = 1.18 + Math.random() * .33;
     state.delivery = { elapsed: 0, duration, ideal: duration * .79, speed: 128 + Math.floor(Math.random() * 21), swing: Math.random() * 2 };
     state.mode = 'flying'; panel.classList.add('bowling'); $('commentary').textContent = 'Here comes the delivery — watch it onto the bat.';
     $('innings-label').textContent = 'DELIVERY IN PLAY'; sound(180, .18, 'triangle');
   }
 
-  function finishBall({ runs = 0, wicket = false, label, copy, dx = 0 }) {
+  function finishBall(outcome, reviewed = false) {
+    if (!reviewed && outcome.wicket && outcome.reviewType && state.reviews > 0) {
+      state.pendingDecision = outcome;
+      state.mode = 'review';
+      $('drs-title').textContent = outcome.reviewType === 'caught' ? 'The batter is caught.' : 'The umpire says LBW.';
+      $('drs-copy').textContent = `Captain ${state.match?.squad?.[0]?.name?.split(' ')[1] || 'Captain'}, challenge the decision? ${state.reviews} reviews remain.`;
+      $('drs-status').textContent = outcome.reviewType === 'caught' ? 'CHECKING · BAT OR GLOVE' : 'CHECKING · PITCHING / IMPACT / WICKETS';
+      $('drs-overlay').classList.remove('hidden');
+      return;
+    }
+    applyBallOutcome(outcome);
+  }
+
+  function applyBallOutcome({ runs = 0, wicket = false, label, copy, dx = 0 }) {
     state.balls++;
     if (wicket) state.wickets++; else state.runs += runs;
     state.mode = 'after'; state.delivery = null;
@@ -249,7 +269,7 @@
     else if (wicket) { sound(150, .3, 'sawtooth'); $('commentary').textContent = 'The field erupts. One wicket down.'; }
     else { sound(440 + runs * 60, .15, 'sine'); $('commentary').textContent = runs ? `${runs} run${runs === 1 ? '' : 's'} taken. Keep the scoreboard moving.` : 'A dot ball. Reset and watch the next one.'; }
     state.lastShot = dx || wicket ? { elapsed: 0, dx: dx || (wicket ? -120 : 0) } : null;
-    panel.classList.remove('bowling'); $('innings-label').textContent = '1ST INNINGS · BAT';
+    panel.classList.remove('bowling'); $('innings-label').textContent = state.match?.batFirst ? '1ST INNINGS · BAT' : '2ND INNINGS · CHASE';
     $('last-ball').querySelector('b').textContent = wicket ? 'WICKET' : runs === 0 ? 'DOT BALL' : `${runs} RUN${runs === 1 ? '' : 'S'}${runs === 4 || runs === 6 ? '!' : ''}`;
     updateHUD();
   }
@@ -260,7 +280,8 @@
     const direction = { left: -270, straight: 0, right: 270 }[state.shot];
     state.mode = 'after';
     if (absolute < Math.max(.075, d.duration * .058)) {
-      const sixChance = state.shot === 'straight' ? .52 : .35;
+      const fieldEffect = state.match?.field === 'attack' ? .1 : state.match?.field === 'defend' ? -.1 : 0;
+      const sixChance = Math.max(.1, Math.min(.8, (state.shot === 'straight' ? .52 : .35) + fieldEffect));
       const runs = Math.random() < sixChance ? 6 : 4;
       finishBall({ runs, label: runs === 6 ? 'SIX!' : 'PERFECT FOUR!', copy: state.shot === 'straight' ? 'Right off the middle. Pick that one up!' : 'Timed sweetly and placed into the open grass.', dx: direction });
     } else if (absolute < d.duration * .15) {
@@ -268,10 +289,11 @@
       const runs = outcome < .34 ? 4 : outcome < .69 ? 2 : 1;
       finishBall({ runs, label: 'GOOD TIMING', copy: `A tidy ${runs} ${runs === 1 ? 'run' : 'runs'} into the ${state.shot === 'left' ? 'covers' : state.shot === 'right' ? 'leg side' : 'open field'}.`, dx: direction * .8 });
     } else if (absolute < d.duration * .28) {
-      if (Math.random() < .22) finishBall({ wicket: true, label: 'CAUGHT!', copy: 'A mistimed loft and safe hands in the deep.' });
+      const catchChance = state.match?.field === 'attack' ? .29 : state.match?.field === 'defend' ? .14 : .22;
+      if (Math.random() < catchChance) finishBall({ wicket: true, reviewType: 'caught', label: 'CAUGHT!', copy: 'A mistimed loft and safe hands in the deep.' });
       else finishBall({ runs: 1, label: 'THICK EDGE', copy: 'It squirts away. The batter gets a single.', dx: direction * .3 });
     } else if (Math.random() < (difference > 0 ? .42 : .24)) {
-      finishBall({ wicket: true, label: difference > 0 ? 'BOWLED!' : 'LBW!', copy: difference > 0 ? 'Through the gate. The stumps are rattled.' : 'The ball beats the bat and clips the pads.' });
+      finishBall({ wicket: true, reviewType: difference > 0 ? null : 'lbw', label: difference > 0 ? 'BOWLED!' : 'LBW!', copy: difference > 0 ? 'Through the gate. The stumps are rattled.' : 'The ball beats the bat and clips the pads.' });
     } else finishBall({ runs: 0, label: difference > 0 ? 'BEATEN!' : 'TOO EARLY', copy: 'No run. Keep your eyes on the next delivery.' });
   }
 
@@ -284,16 +306,17 @@
   function endInnings() {
     state.ended = true; state.mode = 'over'; panel.classList.remove('bowling');
     $('innings-label').textContent = 'INNINGS COMPLETE';
-    const won = state.runs >= TARGET;
-    $('result-title').textContent = won ? 'You own the moment.' : state.wickets >= 3 ? 'The innings closes.' : 'Time to take a bow.';
+    const won = state.target > 0 && state.runs >= state.target;
+    $('result-title').textContent = won ? 'You own the moment.' : state.wickets >= 10 ? 'The innings closes.' : state.match?.format === 'test' ? 'Stumps for the day.' : 'Time to take a bow.';
     $('result-score').textContent = `${state.runs} / ${state.wickets}  ·  ${Math.floor(state.balls / 6)}.${state.balls % 6} overs`;
-    $('result-copy').textContent = won ? `Target ${TARGET} chased with ${12 - state.balls} ball${12 - state.balls === 1 ? '' : 's'} to spare. What a finish.` : `Target ${TARGET}. ${Math.max(0, TARGET - state.runs)} more would have brought it home.`;
+    $('result-copy').textContent = state.target === 0 ? `A full day’s Test session: ${state.runs} runs for ${state.wickets} wickets.` : won ? `Target ${state.target} reached with ${Math.max(0, state.maxOvers * 6 - state.balls)} balls to spare. What a finish.` : `${state.runs} runs on the board. ${Math.max(0, state.target - state.runs)} more would have reached the target.`;
     $('result-overlay').classList.remove('hidden'); sound(won ? 800 : 220, .5, 'triangle');
   }
 
   function restart() {
-    Object.assign(state, { runs: 0, wickets: 0, balls: 0, mode: 'ready', delivery: null, lastShot: null, result: null, ended: false });
-    panel.classList.remove('bowling'); $('result-overlay').classList.add('hidden'); $('last-ball').querySelector('b').textContent = '—'; $('innings-label').textContent = '1ST INNINGS · BAT'; $('commentary').textContent = 'The crowd is ready. Set your fielding eye.'; $('action-label').textContent = 'BOWL NEXT BALL'; updateHUD();
+    Object.assign(state, { runs: 0, wickets: 0, balls: 0, mode: 'ready', delivery: null, lastShot: null, result: null, ended: false, reviews: 2, pendingDecision: null });
+    $('drs-overlay').classList.add('hidden');
+    panel.classList.remove('bowling'); $('result-overlay').classList.add('hidden'); $('last-ball').querySelector('b').textContent = '—'; $('innings-label').textContent = state.match?.batFirst ? '1ST INNINGS · BAT' : '2ND INNINGS · CHASE'; $('commentary').textContent = 'The crowd is ready. Set your fielding eye.'; $('action-label').textContent = 'FACE NEXT BALL'; updateHUD();
   }
 
   shots.forEach((button) => button.addEventListener('click', () => {
@@ -302,6 +325,50 @@
   $('action-button').addEventListener('click', bowl);
   $('swing-button').addEventListener('click', swing);
   $('restart-button').addEventListener('click', restart);
+  $('accept-call').addEventListener('click', () => {
+    if (!state.pendingDecision) return;
+    const decision = state.pendingDecision; state.pendingDecision = null;
+    $('drs-overlay').classList.add('hidden');
+    applyBallOutcome(decision);
+  });
+  $('request-review').addEventListener('click', () => {
+    if (!state.pendingDecision || state.reviews <= 0) return;
+    state.reviews--; updateHUD();
+    const decision = state.pendingDecision;
+    $('request-review').disabled = true; $('accept-call').disabled = true;
+    $('drs-status').textContent = 'REPLAY RUNNING · TRACKING THE BALL';
+    window.setTimeout(() => {
+      const overturned = Math.random() < (decision.reviewType === 'caught' ? .34 : .39);
+      if (overturned) state.reviews = Math.min(2, state.reviews + 1);
+      $('drs-status').textContent = overturned ? 'DECISION OVERTURNED · NOT OUT' : 'UMPIRE’S CALL · DECISION STANDS';
+      $('drs-title').textContent = overturned ? 'Not out!' : 'The call stands.';
+      $('drs-copy').textContent = overturned ? 'The replay shows the batter survived. Review retained.' : 'The third umpire confirms the original decision.';
+      window.setTimeout(() => {
+        $('drs-overlay').classList.add('hidden'); $('request-review').disabled = false; $('accept-call').disabled = false;
+        state.pendingDecision = null;
+        if (overturned) applyBallOutcome({ runs: 0, wicket: false, label: 'NOT OUT · REVIEW WON', copy: 'The replay saves the batter. No wicket.' });
+        else applyBallOutcome(decision);
+      }, 850);
+    }, 1400);
+  });
+  window.addEventListener('boundary-match-start', (event) => {
+    const match = event.detail;
+    state.match = match;
+    state.maxOvers = match.overs || formats.quick.overs;
+    state.target = match.target || 0;
+    if (!match.batFirst && state.target > 0) state.target = Math.round(state.target * (.88 + Math.random() * .24));
+    state.reviews = 2;
+    $('home-team-name').textContent = `${match.home.flag} ${match.home.name.toUpperCase()}`;
+    $('away-team-name').textContent = `${match.away.flag} ${match.away.name.toUpperCase()}`;
+    $('series-label').textContent = `${match.label.toUpperCase()} · CENTRAL GROUND`;
+    $('innings-label').textContent = match.batFirst ? '1ST INNINGS · BAT' : '2ND INNINGS · CHASE';
+    $('commentary').textContent = match.batFirst
+      ? `${match.home.name} won the toss and chose to bat. ${match.field} field is set.`
+      : state.target ? `${match.away.name} set ${state.target} runs. ${match.home.name} walk out to chase.`
+        : `${match.away.name} completed the first innings. ${match.home.name} take the crease for a Test chase.`;
+    $('last-ball').querySelector('b').textContent = '—';
+    updateHUD();
+  });
   $('sound-toggle').addEventListener('click', (event) => {
     state.sound = !state.sound; event.currentTarget.setAttribute('aria-pressed', String(state.sound)); event.currentTarget.textContent = state.sound ? '♫' : '♪̸';
   });
