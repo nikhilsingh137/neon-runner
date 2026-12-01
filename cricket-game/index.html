@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="setup.css?v=2">
   <link rel="stylesheet" href="players.css?v=2">
-  <link rel="stylesheet" href="immersive.css?v=4">
+  <link rel="stylesheet" href="immersive.css?v=5">
 </head>
 <body>
   <main class="app-shell">
@@ -47,8 +47,8 @@
         <div class="timing-guide"><div class="section-label"><span>02</span> READ THE DELIVERY</div><div class="timing-bar"><i></i><i></i><i></i><i></i><i></i><span class="timing-window"></span><span class="timing-needle" id="timing-needle"></span></div><div class="timing-labels"><span>EARLY</span><b>PERFECT TIMING</b><span>LATE</span></div></div>
 
         <button class="play-button" id="action-button" type="button"><span class="button-icon">◉</span><span id="action-label">FACE NEXT BALL</span><kbd id="key-hint">ENTER</kbd></button>
-        <div class="control-hint"><span class="keycap">SPACE</span> or tap <b>SWING</b> when the ball enters the green zone</div>
-        <button class="swing-button" id="swing-button" type="button" aria-label="Swing the bat">SWING <span>↗</span></button>
+        <div class="control-hint"><span class="keycap">SPACE</span> or slide and release in the green zone</div>
+        <label class="shot-slider-wrap" for="shot-slider"><span>SLIDE TO SWING</span><input class="shot-slider" id="shot-slider" type="range" min="0" max="100" value="50" aria-label="Slide to swing when the ball reaches the green timing zone"></label>
         <div class="last-ball" id="last-ball"><span>LAST BALL</span><b>—</b></div>
       </aside>
     </section>
@@ -72,7 +72,7 @@
   <div class="result-overlay hidden" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title"><div class="result-card"><div class="result-spark">✦</div><p class="eyebrow">INNINGS COMPLETE</p><h2 id="result-title">What a knock.</h2><p class="result-score" id="result-score">0 runs</p><p class="result-copy" id="result-copy">The stands will remember that one.</p><button class="play-button" id="restart-button" type="button">PLAY AGAIN <span>↗</span></button></div></div>
   <script src="prematch.js?v=1"></script>
   <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
-  <script type="module" src="game3d.js?v=4"></script>
-  <script src="game.js?v=8"></script>
+  <script type="module" src="game3d.js?v=5"></script>
+  <script src="game.js?v=9"></script>
 </body>
 </html>

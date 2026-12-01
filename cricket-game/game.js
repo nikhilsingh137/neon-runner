@@ -6,10 +6,17 @@
   const needle = $('timing-needle');
   const timingBar = document.querySelector('.timing-bar');
   const fullscreenToggle = $('fullscreen-toggle');
+  const shotSlider = $('shot-slider');
   const shots = [...document.querySelectorAll('.shot-pick')];
-  fullscreenToggle?.addEventListener('click', async () => {
+  async function enterLandscapeFullscreen() {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if (screen.orientation?.lock) await screen.orientation.lock('landscape');
+    } catch (_) { /* CSS keeps the match landscape when browser orientation locking is unavailable. */ }
+  }
+  fullscreenToggle?.addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await enterLandscapeFullscreen();
       else await document.exitFullscreen();
     } catch (_) { /* Fullscreen can be unavailable in embedded previews. */ }
   });
@@ -457,7 +464,11 @@
     state.shot = button.dataset.shot; shots.forEach((b) => b.classList.toggle('active', b === button));
   }));
   $('action-button').addEventListener('click', bowl);
-  $('swing-button').addEventListener('click', swing);
+  let sliderPointerActive = false;
+  shotSlider?.addEventListener('pointerdown', () => { sliderPointerActive = true; });
+  shotSlider?.addEventListener('pointerup', () => { if (sliderPointerActive) swing(); sliderPointerActive = false; });
+  shotSlider?.addEventListener('pointercancel', () => { sliderPointerActive = false; });
+  shotSlider?.addEventListener('change', () => { if (!sliderPointerActive) swing(); });
   $('restart-button').addEventListener('click', restart);
   $('accept-call').addEventListener('click', () => {
     if (!state.pendingDecision) return;
@@ -487,6 +498,7 @@
   });
   window.addEventListener('boundary-match-start', (event) => {
     document.body.classList.add('in-match');
+    window.dispatchEvent(new Event('resize'));
     const match = event.detail;
     window.cricket3d?.setTeams(match.home.colors, match.away.colors);
     state.match = match;

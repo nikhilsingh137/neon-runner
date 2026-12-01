@@ -199,7 +199,7 @@ import { clone as cloneSkinnedModel } from './examples/jsm/utils/SkeletonUtils.j
       const cross=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,.26,6),mat('#bbc4cc',.3,.6));cross.position.set(0,1.92,.12);cross.rotation.z=Math.PI/2;grill.add(cross);player.root.add(grill);
       for(const x of [-.19,.19]){const pad=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.42,8,12),mat('#e8edf0',.5));pad.position.set(x,.52,.14);pad.castShadow=true;player.root.add(pad);}
       const bat=new THREE.Group();
-      const bladeShape=new THREE.Shape();bladeShape.moveTo(-.11,-.78);bladeShape.lineTo(.11,-.78);bladeShape.lineTo(.13,-.08);bladeShape.lineTo(.09,.02);bladeShape.lineTo(-.09,.02);bladeShape.lineTo(-.13,-.08);bladeShape.close();
+      const bladeShape=new THREE.Shape();bladeShape.moveTo(-.11,-.78);bladeShape.lineTo(.11,-.78);bladeShape.lineTo(.13,-.08);bladeShape.lineTo(.09,.02);bladeShape.lineTo(-.09,.02);bladeShape.lineTo(-.13,-.08);bladeShape.closePath();
       const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape,{depth:.055,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012}),mat('#d6b176',.6));blade.position.z=-.027;blade.castShadow=true;bat.add(blade);
       const grip=new THREE.Mesh(new THREE.CylinderGeometry(.032,.036,.38,9),mat('#342c2b'));grip.position.y=.2;bat.add(grip);
       const logo=new THREE.Mesh(new THREE.BoxGeometry(.07,.22,.008),mat('#f4e6bd',.5));logo.position.set(0,-.38,.06);bat.add(logo);
@@ -338,7 +338,8 @@ import { clone as cloneSkinnedModel } from './examples/jsm/utils/SkeletonUtils.j
   let last = { mode:'ready', progress:0, swing:0, time:0, shot:0, runs:0 };
   let cameraBaseY=7;
   function resize() {
-    const w=window.innerWidth, h=window.innerHeight, portrait=h>w;
+    const rotatedPortrait=document.body.classList.contains('in-match')&&window.innerHeight>window.innerWidth;
+    const w=rotatedPortrait?window.innerHeight:window.innerWidth, h=rotatedPortrait?window.innerWidth:window.innerHeight, portrait=h>w;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7)); renderer.setSize(w,h,false);
     camera.aspect=w/h; camera.fov=portrait?52:42; cameraBaseY=portrait?6.3:6.5; camera.position.set(portrait?0:5.8,cameraBaseY,portrait?16:13);
     camera.lookAt(0,.55,-1.3); camera.updateProjectionMatrix();
@@ -373,7 +374,7 @@ import { clone as cloneSkinnedModel } from './examples/jsm/utils/SkeletonUtils.j
     fielders.forEach((f,i)=>animatePlayer(f,'fielder',0,t*.24+i,0));
     if(d.mode==='flying' && p>.46){
       const u=Math.max(0,Math.min(1,(p-.46)/.54));
-      ball.visible=true; ball.position.set(Math.sin(u*Math.PI)*.45,1.15+Math.sin(u*Math.PI)*.68, -3.7+u*8.9); ball.rotation.x+=.21; ball.rotation.z+=.13;
+      ball.visible=true; ball.position.set(Math.sin(u*Math.PI)*.45,1.15+Math.sin(u*Math.PI)*.68, -7.65+u*11.45); ball.rotation.x+=.21; ball.rotation.z+=.13;
       ball.scale.setScalar(.52+u*.52);
     } else if(d.mode==='after' && d.shot>0){
       const u=Math.min(1,d.shot/.95),dir=d.direction||0;
