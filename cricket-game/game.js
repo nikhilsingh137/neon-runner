@@ -5,9 +5,29 @@
   const panel = document.querySelector('.score-panel');
   const needle = $('timing-needle');
   const timingBar = document.querySelector('.timing-bar');
+  const fullscreenToggle = $('fullscreen-toggle');
   const shots = [...document.querySelectorAll('.shot-pick')];
+  fullscreenToggle?.addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) { /* Fullscreen can be unavailable in embedded previews. */ }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (fullscreenToggle) fullscreenToggle.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Enter full screen');
+  });
   const matchScene = new Image();
-  matchScene.src = 'assets/night-cricket-stadium-empty.png';
+  const landscapeScene = 'assets/night-cricket-stadium-empty.png';
+  const portraitScene = 'assets/night-cricket-stadium-portrait.png';
+  let portraitMode = window.innerHeight > window.innerWidth;
+  matchScene.src = portraitMode ? portraitScene : landscapeScene;
+  window.addEventListener('resize', () => {
+    const nextPortrait = window.innerHeight > window.innerWidth;
+    if (nextPortrait !== portraitMode) {
+      portraitMode = nextPortrait;
+      matchScene.src = portraitMode ? portraitScene : landscapeScene;
+    }
+  });
   let swingTimer = 0, bowlerFollowTimer = 0;
   const loadAthleteSheet = (src) => {
     const sheet = new Image();
@@ -146,9 +166,15 @@
       ctx.fillStyle = '#d2e78e'; ctx.font = '700 13px DM Sans, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('Preparing the stadium…', width / 2, height / 2); return;
     }
-    const sourceHeight = matchScene.naturalWidth * height / width;
-    const cropY = Math.max(0, (matchScene.naturalHeight - sourceHeight) * 0.5);
-    ctx.drawImage(matchScene, 0, cropY, matchScene.naturalWidth, sourceHeight, 0, 0, width, height);
+    if (portraitMode) {
+      // The canvas is cropped to a portrait viewport with object-fit:cover, so
+      // draw the full portrait plate first to keep both ends of the pitch in view.
+      ctx.drawImage(matchScene, 0, 0, width, height);
+    } else {
+      const sourceHeight = matchScene.naturalWidth * height / width;
+      const cropY = Math.max(0, (matchScene.naturalHeight - sourceHeight) * 0.5);
+      ctx.drawImage(matchScene, 0, cropY, matchScene.naturalWidth, sourceHeight, 0, 0, width, height);
+    }
     const shade = ctx.createLinearGradient(0, 0, 0, height);
     shade.addColorStop(0, '#08101c44'); shade.addColorStop(.3, '#08101c00'); shade.addColorStop(1, '#08101c1c');
     ctx.fillStyle = shade; ctx.fillRect(0, 0, width, height);
@@ -166,6 +192,22 @@
   }
 
   function drawMovingPlayers() {
+    if (portraitMode) {
+      let bowlerFrame = 0, bowlerGround = 220;
+      if (state.mode === 'flying' && state.delivery) {
+        const progress = state.delivery.elapsed / state.delivery.duration;
+        if (progress < .12) bowlerFrame = 0;
+        else if (progress < .39) { bowlerFrame = 1; bowlerGround = 220 + (progress - .12) / .27 * 42; }
+        else if (progress < .59) { bowlerFrame = 2; bowlerGround = 262; }
+        else { bowlerFrame = 3; bowlerGround = 270; }
+      } else if (bowlerFollowTimer > 0) { bowlerFrame = 3; bowlerGround = 270; }
+      drawAthlete(bowlerSheet, bowlerFrame, 480, bowlerGround, 115);
+      let batterFrame = 0;
+      if (swingTimer > 0) batterFrame = swingTimer > .28 ? 2 : 3;
+      else if (state.mode === 'flying' && state.delivery && state.delivery.elapsed / state.delivery.duration > .64) batterFrame = 1;
+      drawAthlete(batsmanSheet, batterFrame, 480, 300, 125);
+      return;
+    }
     let bowlerFrame = 0, bowlerX = 162;
     if (state.mode === 'flying' && state.delivery) {
       const progress = state.delivery.elapsed / state.delivery.duration;
@@ -244,6 +286,7 @@
     const progress = Math.min(1, d.elapsed / d.duration);
     const t = Math.max(0, Math.min(1, (progress - .47) / .53));
     const ease = t * t * (3 - 2 * t);
+    if (portraitMode) return { x: 480 + Math.sin(t * Math.PI) * 35, y: 220 + ease * 78 - Math.sin(t * Math.PI) * 14, r: 5 + ease * 6, t };
     return { x: 246 + ease * 490, y: 262 + ease * 115 - Math.sin(t * Math.PI) * 52 + Math.sin(t * 8 + d.swing) * 3, r: 4 + ease * 5, t };
   }
 
@@ -251,7 +294,8 @@
     let pos = ballPosition();
     if (state.lastShot && state.lastShot.elapsed < 1.2) {
       const s = state.lastShot, t = Math.min(1, s.elapsed / 1.2), eased = t * (2 - t);
-      const x = 748 + s.dx * eased, y = 365 - 194 * eased - Math.sin(t * Math.PI) * 116;
+      const x = portraitMode ? 480 + s.dx * 150 * eased : 748 + s.dx * eased;
+      const y = portraitMode ? 292 - 185 * eased - Math.sin(t * Math.PI) * 72 : 365 - 194 * eased - Math.sin(t * Math.PI) * 116;
       ctx.save(); ctx.globalAlpha = 1 - t * .45; ctx.strokeStyle = '#fff1c466'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 38, y + 14); ctx.lineTo(x, y); ctx.stroke();
       ctx.fillStyle = '#df5555'; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle='#f6e4ce';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,5,-1.2,1.2);ctx.stroke();ctx.restore(); pos = null;
     }
@@ -432,6 +476,7 @@
     }, 1400);
   });
   window.addEventListener('boundary-match-start', (event) => {
+    document.body.classList.add('in-match');
     const match = event.detail;
     state.match = match;
     state.maxOvers = match.overs || formats.quick.overs;

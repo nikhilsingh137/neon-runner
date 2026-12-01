@@ -1,0 +1,57 @@
+/* Full-bleed broadcast presentation for pre-match and live play. */
+body{overflow:hidden}
+.setup-screen{padding:0;display:block;background:#050b15;backdrop-filter:none}
+.setup-shell{position:relative;width:100%;height:100dvh;min-height:100dvh;border:0;border-radius:0;display:block;overflow:hidden;background:#07101a}
+.setup-visual{position:absolute;inset:0;padding:clamp(22px,4vw,64px);background-position:center 47%;transition:background-position .8s ease,filter .8s ease}
+.setup-visual:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#07101a22 0%,#07101a22 42%,#07101a99 100%),linear-gradient(0deg,#06101caa,transparent 45%);pointer-events:none}
+.setup-visual:after{background:linear-gradient(0deg,#07101bf0 0%,transparent 45%)}
+.setup-brand{font-size:13px;text-shadow:0 2px 18px #000}
+.setup-visual-copy{position:absolute;left:clamp(24px,6vw,100px);bottom:clamp(42px,9vh,120px);max-width:42vw;padding:0;text-shadow:0 3px 24px #000}
+.setup-visual-copy h2{font-size:clamp(58px,8vw,112px);line-height:.84}
+.setup-visual-copy>p:last-child{font-size:clamp(14px,1.3vw,18px);max-width:420px}
+.setup-progress{position:absolute;left:clamp(24px,6vw,100px);bottom:28px;width:min(42vw,520px)}
+.setup-panel{position:absolute;z-index:2;right:0;top:0;bottom:0;width:min(620px,52vw);padding:clamp(24px,4vw,62px);justify-content:center;background:linear-gradient(135deg,#091422eF,#101d2fee 55%,#0a1423f5);border-left:1px solid #ffffff22;box-shadow:-30px 0 90px #0005;overflow:auto}
+.setup-step-label{position:absolute;top:clamp(26px,4vh,50px);left:clamp(24px,4vw,62px)}
+.setup-content{margin:0;max-width:510px}
+.setup-content h3{font-size:clamp(36px,4vw,54px);margin:0 0 10px}
+.setup-lead{font-size:14px;margin-bottom:24px}
+.format-grid{gap:12px}.format-card{min-height:82px;padding:13px 16px;border-radius:13px}.format-card b{font-size:15px}.format-card small{font-size:11px}
+.squad-list{max-height:min(42vh,370px)}.squad-player{min-height:43px}
+.field-map{height:clamp(200px,32vh,320px)}
+.setup-actions{margin-top:22px}.setup-next,.setup-back{min-height:52px;border-radius:10px}
+.page-enter{animation:page-enter .48s cubic-bezier(.2,.75,.2,1) both}
+@keyframes page-enter{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:translateX(0)}}
+.app-shell{width:100%;height:100dvh;margin:0;padding:0;pointer-events:none}
+.topbar{position:fixed;z-index:6;top:0;left:0;right:0;height:74px;padding:0 28px;border-bottom:1px solid #ffffff20;background:linear-gradient(180deg,#07101dcc,transparent);pointer-events:auto}
+.topbar .brand,.topbar .live-chip,.topbar .icon-button{filter:drop-shadow(0 2px 12px #000)}
+.topbar .live-chip{margin-left:auto;margin-right:15px}
+.fullscreen-button{margin-left:8px}
+.match-heading{position:fixed;z-index:5;top:85px;left:28px;right:370px;padding:0;align-items:start;text-shadow:0 2px 14px #000;pointer-events:none}
+.match-heading h1{font-size:clamp(38px,5vw,66px)}.match-heading .intro{color:#e2e8ef}
+.fixture{display:none}
+.match-layout{position:fixed;z-index:1;inset:0;display:block;pointer-events:none}
+.stadium-card{position:absolute;inset:0;border:0;border-radius:0;background:#07111e;box-shadow:none;pointer-events:none}
+.stadium-topline{position:absolute;z-index:2;left:28px;right:28px;top:166px;padding:0;text-shadow:0 2px 12px #000}
+.stadium-card canvas{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;background:#0b1825}
+.canvas-caption{position:absolute;z-index:2;left:28px;bottom:22px;height:auto;max-width:min(55vw,720px);padding:12px 16px;border:1px solid #ffffff22;border-radius:10px;background:#07111dcc;backdrop-filter:blur(10px);color:#f3f5f7}
+.score-panel{position:fixed;z-index:5;right:24px;top:20%;bottom:22px;width:320px;padding:18px;background:#091422e8;border:1px solid #ffffff2b;border-radius:16px;backdrop-filter:blur(16px);box-shadow:0 20px 80px #0007;pointer-events:auto;overflow-y:auto}
+.bottomline{position:fixed;z-index:5;left:28px;bottom:14px;padding:0;color:#e3e8ef;text-shadow:0 1px 8px #000;pointer-events:none}
+body.in-match .setup-screen{display:none}
+body.in-match .app-shell{display:block}
+@media(max-width:800px){
+ .topbar{height:58px;padding:0 13px}.brand{font-size:10px}.live-chip{font-size:8px;padding:7px 8px}.icon-button{width:33px;height:33px}
+ .match-heading{top:69px;left:14px;right:14px}.match-heading h1{font-size:39px}.match-heading .intro{font-size:11px;margin-top:4px}
+ .stadium-topline{top:137px;left:14px;right:14px;font-size:7px}
+ .score-panel{left:10px;right:10px;top:auto;bottom:max(9px,env(safe-area-inset-bottom));width:auto;max-height:45dvh;padding:12px 13px;border-radius:14px;background:#091422ed}
+ .scoreline{font-size:38px}.target-row{margin:8px 0}.shot-section{margin-top:9px}.shot-pick{padding:5px 3px}.shot-icon{font-size:17px}.timing-guide{margin-top:10px}.play-button{margin-top:9px;min-height:40px}.control-hint{margin:5px 0;font-size:8px}.last-ball{margin-top:4px;padding-top:6px}
+ .canvas-caption{left:12px;right:12px;bottom:calc(45dvh + 17px);max-width:none;font-size:9px;padding:9px 11px}
+ .bottomline{display:none}
+ .setup-visual{min-height:100dvh;padding:18px;background-position:44% center}
+ .setup-visual:before{background:linear-gradient(90deg,#07101a55,#07101a66),linear-gradient(0deg,#07101aaa,transparent 65%)}
+ .setup-visual-copy{left:20px;right:20px;bottom:68vh;max-width:100%;padding:0}.setup-visual-copy h2{font-size:49px}.setup-visual-copy>p:last-child{font-size:12px;margin:8px 0}
+ .setup-progress{left:20px;bottom:calc(59vh + 8px);width:calc(100% - 40px)}
+ .setup-panel{top:auto;bottom:0;left:0;width:100%;max-height:58dvh;padding:54px 20px max(17px,env(safe-area-inset-bottom));border-left:0;border-top:1px solid #ffffff24;border-radius:22px 22px 0 0;background:linear-gradient(155deg,#091422f5,#111e30f5);box-shadow:0 -20px 80px #0008}
+ .setup-step-label{top:19px;left:20px}.setup-content{max-width:none}.setup-content h3{font-size:34px}.setup-lead{font-size:12px;margin-bottom:13px}.format-grid{gap:7px}.format-card{min-height:61px;padding:8px 10px;grid-template-columns:34px 1fr auto}.format-icon{width:31px;height:31px}.format-card b{font-size:12px}.format-card small{font-size:9px}.squad-list{max-height:25vh}.squad-player{min-height:34px}.field-map{height:155px}
+}
+@media(max-height:700px) and (min-width:801px){.score-panel{top:14%;bottom:14px;padding:12px 15px}.match-heading{top:72px}.stadium-topline{top:146px}.shot-section{margin-top:12px}.timing-guide{margin-top:12px}}
+

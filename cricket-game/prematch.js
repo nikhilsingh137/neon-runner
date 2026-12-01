@@ -43,6 +43,7 @@
 
   function updateProgress() {
     const index = steps.indexOf(setup.step);
+    screen.dataset.step = setup.step;
     progress.innerHTML = steps.map((_, i) => `<i class="progress-step ${i < index ? 'done' : i === index ? 'current' : ''}"></i>`).join('');
     stepLabel.textContent = `PRE-MATCH  ·  ${String(index + 1).padStart(2, '0')} / 06  ·  ${stepNames[index]}`;
     visual.classList.toggle('is-talking', setup.step === 'talk');
@@ -167,6 +168,9 @@
   }
 
   function render() {
+    content.classList.remove('page-enter');
+    void content.offsetWidth;
+    content.classList.add('page-enter');
     updateProgress();
     if (setup.step === 'format') renderFormat();
     else if (setup.step === 'teams') renderTeams();
