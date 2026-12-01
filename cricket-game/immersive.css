@@ -55,3 +55,8 @@ body.in-match .app-shell{display:block}
 }
 @media(max-height:700px) and (min-width:801px){.score-panel{top:14%;bottom:14px;padding:12px 15px}.match-heading{top:72px}.stadium-topline{top:146px}.shot-section{margin-top:12px}.timing-guide{margin-top:12px}}
 
+#world-canvas{display:none;position:absolute;inset:0;width:100%;height:100%;z-index:0;touch-action:none}
+body.has-3d #world-canvas{display:block}
+body.has-3d #match-canvas{opacity:0;pointer-events:none}
+body.has-3d .stadium-card{background:#07121d}
+

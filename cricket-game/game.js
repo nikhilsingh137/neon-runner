@@ -334,7 +334,16 @@
     if (state.lastShot) { state.lastShot.elapsed += delta; if (state.lastShot.elapsed > 1.2) state.lastShot = null; }
     swingTimer = Math.max(0, swingTimer - delta);
     bowlerFollowTimer = Math.max(0, bowlerFollowTimer - delta);
-    draw(); requestAnimationFrame(render);
+    window.cricket3d?.update({
+      mode: state.mode,
+      progress: state.delivery ? state.delivery.elapsed / state.delivery.duration : 0,
+      swing: swingTimer,
+      shot: state.lastShot?.elapsed || 0,
+      direction: state.lastShot?.dx || 0,
+      time: state.time
+    });
+    if (!document.body.classList.contains('has-3d')) draw();
+    requestAnimationFrame(render);
   }
 
   function draw() {

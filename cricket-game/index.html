@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="setup.css?v=2">
   <link rel="stylesheet" href="players.css?v=2">
-  <link rel="stylesheet" href="immersive.css?v=1">
+  <link rel="stylesheet" href="immersive.css?v=2">
 </head>
 <body>
   <main class="app-shell">
@@ -28,7 +28,8 @@
     <section class="match-layout" aria-label="Cricket batting game">
       <div class="stadium-card">
         <div class="stadium-topline"><span><i class="live-dot"></i> LIVE FROM CENTRAL GROUND</span><span id="innings-label">1ST INNINGS · BAT</span></div>
-        <canvas id="match-canvas" width="960" height="560" aria-label="Photorealistic cricket players running and batting through a timed match"></canvas>
+        <canvas id="world-canvas" aria-label="Realtime three dimensional cricket match"></canvas>
+        <canvas id="match-canvas" width="960" height="560" aria-label="Cricket match display fallback"></canvas>
         <div class="canvas-caption"><span id="commentary">The crowd is ready. Set your fielding eye.</span><span>★★★★★ <b>FLOODLIGHTS ON</b></span></div>
       </div>
 
@@ -70,6 +71,8 @@
   </section>
   <div class="result-overlay hidden" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title"><div class="result-card"><div class="result-spark">✦</div><p class="eyebrow">INNINGS COMPLETE</p><h2 id="result-title">What a knock.</h2><p class="result-score" id="result-score">0 runs</p><p class="result-copy" id="result-copy">The stands will remember that one.</p><button class="play-button" id="restart-button" type="button">PLAY AGAIN <span>↗</span></button></div></div>
   <script src="prematch.js?v=1"></script>
-  <script src="game.js?v=5"></script>
+  <script src="three.min.js?v=1"></script>
+  <script src="game3d.js?v=2"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>
