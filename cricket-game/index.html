@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#081326">
+  <meta name="description" content="Step up to the crease in Boundary XI, a quick-fire cricket batting challenge under the lights.">
+  <title>Boundary XI — Cricket Night</title>
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="Boundary XI home"><span class="brand-mark">B</span><span>BOUNDARY<span class="brand-light"> XI</span></span></a>
+      <div class="live-chip"><i></i> NIGHT MATCH <span>•</span> 2 OVER CHALLENGE</div>
+      <button class="icon-button" id="sound-toggle" type="button" aria-label="Toggle sound" aria-pressed="true">♫</button>
+    </header>
+
+    <section class="match-heading" id="top">
+      <div><p class="eyebrow">CITY LIGHTS SERIES · MATCH 01</p><h1>Own the <em>moment.</em></h1><p class="intro">Watch the ball. Pick your shot. Time it to perfection.</p></div>
+      <div class="fixture"><span>HOME</span><b>METRO XI</b><strong>VS</strong><b>HARBOR CLUB</b><span>AWAY</span></div>
+    </section>
+
+    <section class="match-layout" aria-label="Cricket batting game">
+      <div class="stadium-card">
+        <div class="stadium-topline"><span><i class="live-dot"></i> LIVE FROM CENTRAL GROUND</span><span id="innings-label">1ST INNINGS · BAT</span></div>
+        <canvas id="match-canvas" width="960" height="560" aria-label="Animated cricket field with a bowler, batter, and moving ball"></canvas>
+        <div class="canvas-caption"><span id="commentary">The crowd is ready. Set your fielding eye.</span><span>★★★★★ <b>FLOODLIGHTS ON</b></span></div>
+      </div>
+
+      <aside class="score-panel" aria-label="Match score and batting controls">
+        <div class="score-head"><div><span class="eyebrow">METRO XI BATTING</span><p class="scoreline"><span id="runs">0</span><small>/ <span id="wickets">0</span></small></p></div><div class="overs"><span>OVERS</span><strong id="overs">0.0</strong><small>of 2</small></div></div>
+        <div class="target-row"><span>CHASE THE LIGHTS</span><strong>42 to win</strong></div>
+        <div class="meter-wrap"><div class="meter-label"><span>INNINGS PROGRESS</span><span id="balls-left">12 BALLS LEFT</span></div><div class="ball-meter" id="ball-meter" aria-label="12 balls remaining"></div></div>
+
+        <div class="shot-section"><div class="section-label"><span>01</span> PICK YOUR SHOT</div><div class="shot-picks" role="group" aria-label="Choose batting direction">
+          <button class="shot-pick" data-shot="left" type="button"><span class="shot-icon">↙</span><b>Cover</b><small>LEFT</small></button>
+          <button class="shot-pick active" data-shot="straight" type="button"><span class="shot-icon">↑</span><b>Straight</b><small>CLASSIC</small></button>
+          <button class="shot-pick" data-shot="right" type="button"><span class="shot-icon">↘</span><b>Leg side</b><small>RIGHT</small></button>
+        </div></div>
+
+        <div class="timing-guide"><div class="section-label"><span>02</span> READ THE DELIVERY</div><div class="timing-bar"><i></i><i></i><i></i><i></i><i></i><span class="timing-window"></span><span class="timing-needle" id="timing-needle"></span></div><div class="timing-labels"><span>EARLY</span><b>PERFECT TIMING</b><span>LATE</span></div></div>
+
+        <button class="play-button" id="action-button" type="button"><span class="button-icon">◉</span><span id="action-label">BOWL NEXT BALL</span><kbd id="key-hint">ENTER</kbd></button>
+        <div class="control-hint"><span class="keycap">SPACE</span> or tap <b>SWING</b> when the ball enters the green zone</div>
+        <button class="swing-button" id="swing-button" type="button" aria-label="Swing the bat">SWING <span>↗</span></button>
+        <div class="last-ball" id="last-ball"><span>LAST BALL</span><b>—</b></div>
+      </aside>
+    </section>
+
+    <footer class="bottomline"><span>BOUNDARY XI <b>·</b> A NIGHT AT THE CREASE</span><span>BUILT FOR THE BIG MOMENT</span></footer>
+  </main>
+  <div class="result-overlay hidden" id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title"><div class="result-card"><div class="result-spark">✦</div><p class="eyebrow">INNINGS COMPLETE</p><h2 id="result-title">What a knock.</h2><p class="result-score" id="result-score">0 runs</p><p class="result-copy" id="result-copy">The stands will remember that one.</p><button class="play-button" id="restart-button" type="button">PLAY AGAIN <span>↗</span></button></div></div>
+  <script src="game.js?v=1"></script>
+</body>
+</html>
