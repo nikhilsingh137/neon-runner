@@ -1,7 +1,11 @@
-/* Realtime 3D match scene. Human figures are articulated game meshes, not 2D cutouts. */
+import * as THREE from './three.module.js';
+import { GLTFLoader } from './examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from './examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinnedModel } from './examples/jsm/utils/SkeletonUtils.js';
+
+/* Realtime 3D match scene with textured, rigged athletes and skeletal motion. */
 (() => {
-  if (!window.THREE) return;
-  const THREE = window.THREE;
+  window.THREE = THREE;
   const canvas = document.getElementById('world-canvas');
   if (!canvas) return;
   let renderer;
@@ -146,11 +150,106 @@
   }
 
   const batter = createPlayer({ shirt:'#1767c8', batter:true }); batter.root.position.set(0,0,4.35);
-  const bowler = createPlayer({ shirt:'#d8bd35' }); bowler.root.position.set(0,0,-8.3);
-  const keeper = createPlayer({ shirt:'#d8bd35' }); keeper.root.scale.setScalar(.65); keeper.root.position.set(0,0,-8.6);
+  const bowler = createPlayer({ shirt:'#d8bd35' }); bowler.root.position.set(0,0,-12.2);
+  const keeper = createPlayer({ shirt:'#d8bd35' }); keeper.root.scale.setScalar(.65); keeper.root.position.set(0,0,-8.8);
+  const nonStriker = createPlayer({ shirt:'#1767c8',batter:true }); nonStriker.root.position.set(-1.9,0,-6.4); nonStriker.root.rotation.y=0;
   const fielders = [];
   for (const [x,z,s] of [[-6,-5,.7],[6,-5,.7],[-10,1,.8],[10,1,.8],[-7,9,.82],[7,9,.82],[-13,-9,.7],[13,-9,.7]]) {
     const f = createPlayer({shirt:'#d8bd35'}); f.root.position.set(x,0,z); f.root.scale.setScalar(s); fielders.push(f);
+  }
+
+  const teamColors={home:'#1767c8',away:'#d8bd35'};
+  const uniformTextureCache=new Map();
+  function uniformTexture(sourceTexture,shirtColor,pantsColor){
+    const key=sourceTexture.uuid+shirtColor+pantsColor;
+    if(uniformTextureCache.has(key))return uniformTextureCache.get(key);
+    const image=sourceTexture.image, w=image.width||1024, h=image.height||1024;
+    const surface=document.createElement('canvas');surface.width=w;surface.height=h;
+    const paint=surface.getContext('2d');paint.drawImage(image,0,0,w,h);
+    paint.globalCompositeOperation='color';paint.fillStyle=shirtColor;
+    paint.fillRect(w*.32,h*.035,w*.36,h*.92);
+    paint.fillRect(0,h*.45,w*.305,h*.255);paint.fillRect(w*.695,h*.45,w*.305,h*.255);
+    paint.fillStyle=pantsColor;
+    paint.fillRect(0,0,w*.31,h*.43);paint.fillRect(w*.69,0,w*.31,h*.43);
+    paint.globalCompositeOperation='source-over';
+    const texture=new THREE.CanvasTexture(surface);texture.flipY=sourceTexture.flipY;
+    texture.colorSpace=sourceTexture.colorSpace;texture.wrapS=sourceTexture.wrapS;texture.wrapT=sourceTexture.wrapT;
+    texture.magFilter=sourceTexture.magFilter;texture.minFilter=sourceTexture.minFilter;texture.generateMipmaps=sourceTexture.generateMipmaps;
+    texture.needsUpdate=true;uniformTextureCache.set(key,texture);return texture;
+  }
+  function addCricketKit(player,teamColor,isBatter){
+    const model=player.rigModel;
+    model.traverse((node)=>{
+      if(!node.isMesh)return;
+      node.castShadow=true;node.receiveShadow=true;
+      const wasArray=Array.isArray(node.material),mats=wasArray?node.material:[node.material];
+      const prepared=mats.map((material)=>{
+        const copy=material.clone();
+        if(copy.name.includes('_body')&&copy.map){copy.userData.originalUniformMap=copy.map;copy.map=uniformTexture(copy.map,teamColor,'#18324f');}
+        return copy;
+      });
+      node.material=wasArray?prepared:prepared[0];
+    });
+    const gear=mat(isBatter?'#102747':teamColor,.35,.08);
+    if(isBatter){
+      const helmet=new THREE.Mesh(new THREE.SphereGeometry(.2,22,14,0,Math.PI*2,0,Math.PI*.62),gear);
+      helmet.position.set(0,2.15,0);helmet.castShadow=true;player.root.add(helmet);
+      const grill=new THREE.Group();
+      for(const x of [-.12,-.06,0,.06,.12]){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,.27,6),mat('#bbc4cc',.3,.6));bar.position.set(x,1.96,.12);bar.rotation.z=x*.45;grill.add(bar);}
+      const cross=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,.26,6),mat('#bbc4cc',.3,.6));cross.position.set(0,1.92,.12);cross.rotation.z=Math.PI/2;grill.add(cross);player.root.add(grill);
+      for(const x of [-.19,.19]){const pad=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.42,8,12),mat('#e8edf0',.5));pad.position.set(x,.52,.14);pad.castShadow=true;player.root.add(pad);}
+      const bat=new THREE.Group();
+      const bladeShape=new THREE.Shape();bladeShape.moveTo(-.11,-.78);bladeShape.lineTo(.11,-.78);bladeShape.lineTo(.13,-.08);bladeShape.lineTo(.09,.02);bladeShape.lineTo(-.09,.02);bladeShape.lineTo(-.13,-.08);bladeShape.close();
+      const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape,{depth:.055,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.012,bevelThickness:.012}),mat('#d6b176',.6));blade.position.z=-.027;blade.castShadow=true;bat.add(blade);
+      const grip=new THREE.Mesh(new THREE.CylinderGeometry(.032,.036,.38,9),mat('#342c2b'));grip.position.y=.2;bat.add(grip);
+      const logo=new THREE.Mesh(new THREE.BoxGeometry(.07,.22,.008),mat('#f4e6bd',.5));logo.position.set(0,-.38,.06);bat.add(logo);
+      bat.position.set(.34,1.28,.16);bat.rotation.z=-.14;player.root.add(bat);player.rigBat=bat;
+    }
+  }
+  function attachRigged(player,source,shirtColor,isBatter){
+    player.root.children.forEach((child)=>{child.visible=false;});
+    const rig=cloneSkinnedModel(source.scene);player.rigModel=rig;
+    const bounds=new THREE.Box3().setFromObject(rig),size=bounds.getSize(new THREE.Vector3());
+    const scale=2.18/Math.max(size.y,.1);rig.scale.setScalar(scale);rig.position.y=-bounds.min.y*scale;
+    player.root.add(rig);player.rigHeight=2.18;
+    player.mixer=new THREE.AnimationMixer(rig);player.actions={};
+    player.rigBones={rightArm:rig.getObjectByName('Bip01 R UpperArm'),leftArm:rig.getObjectByName('Bip01 L UpperArm'),rightForearm:rig.getObjectByName('Bip01 R Forearm'),leftForearm:rig.getObjectByName('Bip01 L Forearm'),spine:rig.getObjectByName('Bip01 Spine2')};
+    player.teamKey=player===batter||player===nonStriker?'home':'away';
+    addCricketKit(player,shirtColor,isBatter);
+    return player;
+  }
+  function attachAnimations(player,clips){
+    for(const name of ['idle','walk','run']){
+      const clip=clips[name];if(!clip)continue;
+      const action=player.mixer.clipAction(clip);action.enabled=true;action.setLoop(THREE.LoopRepeat,Infinity);player.actions[name]=action;
+    }
+    player.activeAction='';
+    setAction(player,'idle',0);
+  }
+  function setAction(player,name,fade=.2){
+    if(!player.actions?.[name]||player.activeAction===name)return;
+    const next=player.actions[name],previous=player.actions[player.activeAction];
+    next.reset().fadeIn(fade).play();if(previous)previous.fadeOut(fade);player.activeAction=name;
+  }
+  async function loadRiggedPlayers(){
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    try{
+      await MeshoptDecoder.ready;
+      const [homeModel,awayModel,idleFile,walkFile,runFile]=await Promise.all([
+        loader.loadAsync('assets/third-party/cricket-player-06.glb'),
+        loader.loadAsync('assets/third-party/cricket-player-away.glb'),
+        loader.loadAsync('assets/third-party/idle.glb'),
+        loader.loadAsync('assets/third-party/walk.glb'),
+        loader.loadAsync('assets/third-party/run.glb')
+      ]);
+      const clips={idle:idleFile.animations[0],walk:walkFile.animations[0],run:runFile.animations[0]};
+      attachRigged(batter,homeModel,teamColors.home,true);attachAnimations(batter,clips);
+      attachRigged(nonStriker,homeModel,teamColors.home,false);attachAnimations(nonStriker,clips);
+      attachRigged(bowler,awayModel,teamColors.away,false);attachAnimations(bowler,clips);
+      attachRigged(keeper,awayModel,teamColors.away,false);attachAnimations(keeper,clips);
+      fielders.forEach((player,index)=>{const source=index%2?homeModel:awayModel;attachRigged(player,source,index%2?teamColors.home:teamColors.away,false);attachAnimations(player,clips);});
+      if(teamColors.home!=='#1767c8'||teamColors.away!=='#d8bd35')setTeams(teamColors.home,teamColors.away);
+    }catch(error){console.warn('Rigged cricket models unavailable; using the built-in 3D players.',error);}
   }
 
   const ball = new THREE.Mesh(new THREE.SphereGeometry(.13,20,16), mat('#c73334',.36));
@@ -163,11 +262,15 @@
   function animatePlayer(p, kind, progress, t, swing) {
     const q = Math.max(0, Math.min(1, progress));
     const gait = Math.sin(t*11 + (kind==='bowler'?0:1));
+    if(p.rigModel){
+      animateRiggedPlayer(p,kind,q,t,swing);
+      return;
+    }
     let lx=-.17, rx=.17, ly=.12, ry=.12, lHip=-.45*gait, rHip=.45*gait;
     let lShoulder=[-.42,1.82,.0], rShoulder=[.42,1.82,0], lElbow=[-.54,1.46,0], rElbow=[.54,1.46,0], lHand=[-.52,1.14,.08], rHand=[.52,1.14,.08];
     if (kind === 'bowler') {
       const run = q < .48 ? q/.48 : 1;
-      p.root.position.z = -8.3 + run*4.55;
+      p.root.position.z = -12.2 + run*4.55;
       p.root.rotation.x = q < .48 ? -.12 : -.2;
       lHip = -.72*gait; rHip=.72*gait;
       lElbow=[-.58,1.52,.08]; lHand=[-.65,1.26,.15];
@@ -206,8 +309,33 @@
     p.gloves[0].position.set(...lHand); p.gloves[1].position.set(...rHand);
   }
 
+  function animateRiggedPlayer(p,kind,q,t,swing){
+    const moving=kind==='bowler'?q<.72:kind==='batter'?last.mode==='after'&&last.runs>0&&last.shot<.72:kind==='nonStriker'?last.mode==='after'&&last.runs>0&&last.shot<.72:false;
+    setAction(p,moving?'run':'idle',.16);
+    const bones=p.rigBones;
+    if(kind==='bowler'){
+      const run=Math.min(1,q/.48);
+      p.root.position.set(0,0,-12.2+run*4.55);
+      p.root.rotation.set(q>.62?.12:-.04,0,0);
+      const release=q<.4?0:Math.sin(Math.min(1,(q-.4)/.23)*Math.PI);
+      if(bones.rightArm){bones.rightArm.rotation.x-=release*.9;bones.rightArm.rotation.z+=release*.48;}
+      if(bones.rightForearm)bones.rightForearm.rotation.z-=release*.62;
+    }else if(kind==='batter'){
+      p.root.position.set(0,0,4.35);p.root.rotation.y=Math.PI+(swing>0?-.22+Math.min(1,swing/.42)*.38:0);
+      if(p.rigBat){p.rigBat.rotation.x=-.8-Math.min(1,swing/.42)*1.05;p.rigBat.rotation.z=-.12+Math.min(1,swing/.42)*.5;}
+      const hit=swing>0?Math.min(1,swing/.42):0;
+      if(bones.rightArm)bones.rightArm.rotation.z+=hit*.62;
+      if(bones.rightForearm)bones.rightForearm.rotation.z-=hit*.3;
+    }else if(kind==='nonStriker'){
+      const run=last.mode==='after'&&last.runs>0?Math.min(1,last.shot/.72):0;
+      p.root.position.set(-1.9+1.9*run,0,-6.4+10.75*run);p.root.rotation.y=0;
+    }else{
+      p.root.rotation.y=Math.atan2(-p.root.position.x,-p.root.position.z);
+    }
+  }
+
   const clock = new THREE.Clock();
-  let last = { mode:'ready', progress:0, swing:0, time:0, shot:0 };
+  let last = { mode:'ready', progress:0, swing:0, time:0, shot:0, runs:0 };
   let cameraBaseY=7;
   function resize() {
     const w=window.innerWidth, h=window.innerHeight, portrait=h>w;
@@ -220,16 +348,27 @@
   document.body.classList.add('has-3d');
 
   function setTeams(homeColor, awayColor) {
-    if (homeColor) batter.jersey.color.set(homeColor);
-    if (awayColor) [bowler,keeper,...fielders].forEach(player=>player.jersey.color.set(awayColor));
+    if(homeColor)teamColors.home=homeColor;
+    if(awayColor)teamColors.away=awayColor;
+    for(const player of [batter,nonStriker,bowler,keeper,...fielders]){
+      const color=teamColors[player.teamKey||((player===batter||player===nonStriker)?'home':'away')];
+      player.jersey.color.set(color);
+      player.rigModel?.traverse(node=>{
+        if(!node.isMesh)return;
+        const mats=Array.isArray(node.material)?node.material:[node.material];
+        for(const material of mats)if(material.userData.originalUniformMap)material.map=uniformTexture(material.userData.originalUniformMap,color,'#18324f');
+      });
+    }
   }
   function update(data={}) { last={...last,...data}; }
   function frame() {
     requestAnimationFrame(frame);
-    const t=clock.getElapsedTime(), d=last;
+    const delta=clock.getDelta(),t=clock.elapsedTime,d=last;
     const p=d.progress||0, swing=d.swing||0;
+    for(const player of [batter,nonStriker,bowler,keeper,...fielders])player.mixer?.update(delta);
     animatePlayer(bowler,'bowler',d.mode==='flying'?p:0,t,0);
     animatePlayer(batter,'batter',d.mode==='flying'?p:0,t,swing);
+    animatePlayer(nonStriker,'nonStriker',0,t,0);
     animatePlayer(keeper,'keeper',0,t,0);
     fielders.forEach((f,i)=>animatePlayer(f,'fielder',0,t*.24+i,0));
     if(d.mode==='flying' && p>.46){
@@ -246,6 +385,7 @@
     camera.lookAt(0,.55,-1.2);
     renderer.render(scene,camera);
   }
+  loadRiggedPlayers();
   frame();
   window.cricket3d={update,setTeams};
 })();

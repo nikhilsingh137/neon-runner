@@ -340,6 +340,7 @@
       swing: swingTimer,
       shot: state.lastShot?.elapsed || 0,
       direction: state.lastShot?.dx || 0,
+      runs: state.lastShot?.runs || 0,
       time: state.time
     });
     if (!document.body.classList.contains('has-3d')) draw();
@@ -400,7 +401,7 @@
     if (runs === 4 || runs === 6) { sound(runs === 6 ? 740 : 620, .32, 'triangle'); $('commentary').textContent = runs === 6 ? 'SIX! That is right out of the ground!' : 'FOUR! A beautiful shot into the gap.'; }
     else if (wicket) { sound(150, .3, 'sawtooth'); $('commentary').textContent = 'The field erupts. One wicket down.'; }
     else { sound(440 + runs * 60, .15, 'sine'); $('commentary').textContent = runs ? `${runs} run${runs === 1 ? '' : 's'} taken. Keep the scoreboard moving.` : 'A dot ball. Reset and watch the next one.'; }
-    state.lastShot = dx || wicket ? { elapsed: 0, dx: dx || (wicket ? -120 : 0) } : null;
+    state.lastShot = dx || wicket ? { elapsed: 0, dx: dx || (wicket ? -120 : 0), runs } : null;
     panel.classList.remove('bowling'); $('innings-label').textContent = state.match?.batFirst ? '1ST INNINGS · BAT' : '2ND INNINGS · CHASE';
     $('last-ball').querySelector('b').textContent = wicket ? 'WICKET' : runs === 0 ? 'DOT BALL' : `${runs} RUN${runs === 1 ? '' : 'S'}${runs === 4 || runs === 6 ? '!' : ''}`;
     updateHUD();
