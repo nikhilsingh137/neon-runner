@@ -20,6 +20,7 @@
       else await document.exitFullscreen();
     } catch (_) { /* Fullscreen can be unavailable in embedded previews. */ }
   });
+  $('rotate-fullscreen')?.addEventListener('click', enterLandscapeFullscreen);
   document.addEventListener('fullscreenchange', () => {
     if (fullscreenToggle) fullscreenToggle.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Enter full screen');
   });
@@ -498,6 +499,7 @@
   });
   window.addEventListener('boundary-match-start', (event) => {
     document.body.classList.add('in-match');
+    if (window.matchMedia('(max-width: 800px) and (orientation: portrait)').matches) enterLandscapeFullscreen();
     window.dispatchEvent(new Event('resize'));
     const match = event.detail;
     window.cricket3d?.setTeams(match.home.colors, match.away.colors);

@@ -210,7 +210,9 @@ import { clone as cloneSkinnedModel } from './examples/jsm/utils/SkeletonUtils.j
     player.root.children.forEach((child)=>{child.visible=false;});
     const rig=cloneSkinnedModel(source.scene);player.rigModel=rig;
     const bounds=new THREE.Box3().setFromObject(rig),size=bounds.getSize(new THREE.Vector3());
-    const scale=2.18/Math.max(size.y,.1);rig.scale.setScalar(scale);rig.position.y=-bounds.min.y*scale;
+    // Keep the model's authored meter scale. The raw skinned-mesh bounds omit
+    // the full bone pose on some devices and can otherwise scale adults up several times.
+    const scale=Math.min(1,2.18/Math.max(size.y,.1));rig.scale.setScalar(scale);rig.position.y=-bounds.min.y*scale;
     player.root.add(rig);player.rigHeight=2.18;
     player.mixer=new THREE.AnimationMixer(rig);player.actions={};
     player.rigBones={rightArm:rig.getObjectByName('Bip01 R UpperArm'),leftArm:rig.getObjectByName('Bip01 L UpperArm'),rightForearm:rig.getObjectByName('Bip01 R Forearm'),leftForearm:rig.getObjectByName('Bip01 L Forearm'),spine:rig.getObjectByName('Bip01 Spine2')};
